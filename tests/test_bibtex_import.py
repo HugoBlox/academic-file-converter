@@ -2,6 +2,7 @@ import typing
 from pathlib import Path
 
 import bibtexparser
+import pytest
 from bibtexparser.bparser import BibTexParser
 
 from academic import cli, import_bibtex
@@ -12,6 +13,29 @@ bibtex_dir = Path(__file__).parent / "data"
 
 def test_bibtex_import():
     cli.parse_args(["import", "--dry-run", "tests/data/article.bib", "content/publication/"])
+
+
+@pytest.mark.parametrize("compact", [False, True])
+def test_quoted_metadata_round_trip(tmp_path, compact):
+    source = tmp_path / "example.bib"
+    source.write_text(
+        """
+        @article{example,
+            title = {"Ação": uma introdução},
+            abstract = {O termo "ação" em {Português}.},
+            keywords = {língua, "citação"},
+            year = {2025}
+        }
+        """,
+        encoding="utf-8",
+    )
+    import_bibtex.import_bibtex(source, pub_dir=tmp_path, compact=compact)
+
+    page = GenerateMarkdown(tmp_path / "example")
+    page.load(Path("index.md"))
+    assert page.yaml["title"] == '"Ação": uma introdução'
+    assert page.yaml["abstract"] == 'O termo "ação" em Português.'
+    assert page.yaml["tags"] == ["língua", '"citação"']
 
 
 def _process_bibtex(file, expected_count=1) -> "typing.List[GenerateMarkdown]":
